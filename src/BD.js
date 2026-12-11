@@ -34,7 +34,7 @@ export async function IniciarBD() {
       'SELECT 1 FROM usuario WHERE nombre_usuario = $1 OR correo_usuario = $2', [ADMIN_USER, ADMIN_EMAIL]);
     if (rowCount === 0) {
       const contraseñaCifrada = await bcrypt.hash(ADMIN_PASSWORD, 10);
-      await q(`INSERT INTO usuario (nombre_usuario, correo_usuario, contrasena_usuario, rol_usuario)
+      await q(`INSERT INTO usuario (nombre_usuario, correo_usuario, contraseña_usuario, rol_usuario)
                VALUES ($1,$2,$3,'Administrador')`, [ADMIN_USER, ADMIN_EMAIL, contraseñaCifrada]);
     }
   }

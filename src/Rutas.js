@@ -45,7 +45,7 @@ r.post('/autenticacion/registrarse', h(async (req, res) => {
   const { nombre, correo, contraseña } = req.body;
   const contraseñaCifrada = await bcrypt.hash(contraseña, 10);
   const { rows: [u] } = await q(
-    `INSERT INTO usuario (nombre_usuario, correo_usuario, contrasena_usuario) VALUES ($1,$2,$3) RETURNING ${U}`,
+    `INSERT INTO usuario (nombre_usuario, correo_usuario, contraseña_usuario) VALUES ($1,$2,$3) RETURNING ${U}`,
     [nombre, correo, contraseñaCifrada]);
   await AccionRegistro(u.id, 'REGISTRO', `Se registró ${u.nombre}`);
   res.status(201).json({ token: sign(u), user: u });
@@ -55,7 +55,7 @@ r.post('/autenticacion/iniciarsesion', h(async (req, res) => {
   const contraseña = req.body.contraseña;
   Exige(typeof usuario === 'string' && typeof contraseña === 'string', 'Ingresá usuario y contraseña');
   const { rows: [fila] } = await q(
-    `SELECT ${U}, contrasena_usuario AS "contraseñaCifrada" FROM usuario WHERE nombre_usuario = $1 OR correo_usuario = $1`, [usuario]);
+    `SELECT ${U}, contraseña_usuario AS "contraseñaCifrada" FROM usuario WHERE nombre_usuario = $1 OR correo_usuario = $1`, [usuario]);
   if (!fila || !(await bcrypt.compare(contraseña, fila.contraseñaCifrada))) {
     if (fila) await AccionRegistro(fila.id, 'LOGIN_FALLIDO', 'Contraseña incorrecta');
     throw Fallo(401, 'Usuario o contraseña incorrectos');
@@ -178,7 +178,7 @@ r.post('/usuarios', auth, admin, h(async (req, res) => {
   Exige(ROLES.includes(req.body.rol), 'Rol inválido');
   const contraseñaCifrada = await bcrypt.hash(req.body.contraseña, 10);
   const { rows: [u] } = await q(
-    `INSERT INTO usuario (nombre_usuario, correo_usuario, contrasena_usuario, rol_usuario) VALUES ($1,$2,$3,$4) RETURNING ${U}`,
+    `INSERT INTO usuario (nombre_usuario, correo_usuario, contraseña_usuario, rol_usuario) VALUES ($1,$2,$3,$4) RETURNING ${U}`,
     [req.body.nombre, req.body.correo, contraseñaCifrada, req.body.rol]);
   await AccionRegistro(req.user.id, 'USUARIO_CREADO', `${u.nombre} (${u.rol})`);
   res.status(201).json(u);
@@ -191,7 +191,7 @@ r.put('/usuarios/:id', auth, admin, h(async (req, res) => {
   const contraseñaCifrada = req.body.contraseña ? await bcrypt.hash(req.body.contraseña, 10) : null;
   const { rows: [u] } = await q(
     `UPDATE usuario SET nombre_usuario=$1, correo_usuario=$2, rol_usuario=$3,
-            contrasena_usuario = COALESCE($4, contrasena_usuario)
+            contraseña_usuario = COALESCE($4, contraseña_usuario)
      WHERE id_usuario=$5 RETURNING ${U}`, [req.body.nombre, req.body.correo, req.body.rol, contraseñaCifrada, id]);
   if (!u) throw Fallo(404, 'Usuario no encontrado');
   await AccionRegistro(req.user.id, 'USUARIO_EDITADO', u.nombre);
