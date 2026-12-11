@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { q, pool, U } from './BD.js';
-import { sign, auth, admin } from './Autenticador.js';
+import { FirmarToken as sign, Autenticar as auth, ExigirAdministrador as admin } from './Autenticador.js';
 import { AccionRegistro } from './Log.js';
 const r = Router();
 const Fallo = (codigo, mensaje) => Object.assign(new Error(mensaje), { status: codigo });
