@@ -22,6 +22,12 @@ const MODULOS_INICIALES = [
   ['Flight', 'Movimiento']
 ];
 export async function IniciarBD() {
+  await q(`DO $$ BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_name = 'usuario' AND column_name = 'contrasena_usuario') THEN
+      ALTER TABLE usuario RENAME COLUMN contrasena_usuario TO contraseña_usuario;
+    END IF;
+  END $$;`);
   await q(readFileSync(new URL('../BD.sql', import.meta.url), 'utf8'));
   for (const [nombre, categoria] of MODULOS_INICIALES) {
     const { rowCount } = await q('SELECT 1 FROM modulo WHERE nombre_modulo = $1', [nombre]);
