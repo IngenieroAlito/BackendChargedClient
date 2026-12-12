@@ -66,34 +66,8 @@ r.post('/autenticacion/iniciarsesion', h(async (req, res) => {
 }));
 r.get('/autenticacion/yo', auth, (req, res) => res.json(req.user));
 const COLUMNAS_MODULO = 'id_modulo AS id, nombre_modulo AS nombre, categoria_modulo AS categoria';
-const CATEGORIAS = ['Combate', 'Movimiento', 'Render', 'Utilidad'];
-function ValidarModulo(b) {
-  Exige(typeof b.nombre === 'string' && b.nombre.trim() && b.nombre.length <= 50, 'El nombre del módulo es obligatorio (máx. 50 caracteres)');
-  Exige(CATEGORIAS.includes(b.categoria), 'La categoría debe ser Combate, Movimiento, Render o Utilidad');
-}
 r.get('/modulos', auth, h(async (_req, res) => {
   res.json((await q(`SELECT ${COLUMNAS_MODULO} FROM modulo ORDER BY categoria_modulo, nombre_modulo`)).rows);
-}));
-r.post('/modulos', auth, admin, h(async (req, res) => {
-  ValidarModulo(req.body);
-  const { rows: [m] } = await q(`INSERT INTO modulo (nombre_modulo, categoria_modulo) VALUES ($1,$2) RETURNING ${COLUMNAS_MODULO}`,
-    [req.body.nombre.trim(), req.body.categoria.trim()]);
-  await AccionRegistro(req.user.id, 'MODULO_CREADO', m.nombre);
-  res.status(201).json(m);
-}));
-r.put('/modulos/:id', auth, admin, h(async (req, res) => {
-  ValidarModulo(req.body);
-  const { rows: [m] } = await q(`UPDATE modulo SET nombre_modulo=$1, categoria_modulo=$2 WHERE id_modulo=$3 RETURNING ${COLUMNAS_MODULO}`,
-    [req.body.nombre.trim(), req.body.categoria.trim(), IDParametro(req.params.id)]);
-  if (!m) throw Fallo(404, 'Módulo no encontrado');
-  await AccionRegistro(req.user.id, 'MODULO_EDITADO', m.nombre);
-  res.json(m);
-}));
-r.delete('/modulos/:id', auth, admin, h(async (req, res) => {
-  const { rows: [m] } = await q('DELETE FROM modulo WHERE id_modulo=$1 RETURNING nombre_modulo AS nombre', [IDParametro(req.params.id)]);
-  if (!m) throw Fallo(404, 'Módulo no encontrado');
-  await AccionRegistro(req.user.id, 'MODULO_ELIMINADO', m.nombre);
-  res.status(204).end();
 }));
 function ValidarConfiguracion(b) {
   Exige(typeof b.nombre === 'string' && b.nombre.trim() && b.nombre.trim().length <= 50, 'El nombre es obligatorio (máx. 50 caracteres)');
@@ -123,6 +97,29 @@ r.get('/configs', auth, h(async (req, res) => {
             (SELECT count(*)::int FROM detalle_configuracion d WHERE d.id_cf_configuracion = c.id_configuracion AND d.estado) AS activos
      FROM configuracion c WHERE c.id_cf_usuario = $1 ORDER BY c.configuracion_fecha_creacion DESC`, [req.user.id]);
   res.json(rows);
+}));
+r.get('/configs/todas', auth, admin, h(async (_req, res) => {
+  const { rows } = await q(
+    `SELECT c.id_configuracion AS id, c.nombre_configuracion AS nombre,
+            c.configuracion_fecha_creacion AS creada, u.nombre_usuario AS usuario,
+            (SELECT count(*)::int FROM detalle_configuracion d
+              WHERE d.id_cf_configuracion = c.id_configuracion AND d.estado) AS activos
+     FROM configuracion c JOIN usuario u ON u.id_usuario = c.id_cf_usuario
+     ORDER BY c.configuracion_fecha_creacion DESC LIMIT 200`);
+  res.json(rows);
+}));
+r.get('/configs/todas/:id', auth, admin, h(async (req, res) => {
+  const id = IDParametro(req.params.id);
+  const { rows: [c] } = await q(
+    `SELECT c.id_configuracion AS id, c.nombre_configuracion AS nombre, u.nombre_usuario AS usuario
+     FROM configuracion c JOIN usuario u ON u.id_usuario = c.id_cf_usuario
+     WHERE c.id_configuracion=$1`, [id]);
+  if (!c) throw Fallo(404, 'Configuración no encontrada');
+  c.detalles = (await q(
+    `SELECT m.nombre_modulo AS modulo, d.estado, d.asignar_tecla AS tecla, d.parametros_json AS parametros
+     FROM detalle_configuracion d JOIN modulo m ON m.id_modulo = d.id_cf_modulo
+     WHERE d.id_cf_configuracion=$1 ORDER BY d.id_detalle_configuracion`, [id])).rows;
+  res.json(c);
 }));
 r.get('/configs/:id', auth, h(async (req, res) => {
   const id = IDParametro(req.params.id);
